@@ -2,6 +2,8 @@
 
 **A GPT-2 model fine-tuned on my Cloud Computing notes, so it can answer exam-style questions.**
 
+**▶ Live demo: [huggingface.co/spaces/gjufuygy/apna_gpt](https://huggingface.co/spaces/gjufuygy/apna_gpt)**: upload a PDF and ask questions about it. It runs in your browser, with nothing to install, and your PDF never leaves your device.
+
 Built by **Gautam Shakya**, B.Tech Information Technology (2023–2027), Shri Ram Murti Smarak College of Engineering and Technology, Bareilly (AKTU).
 
 Built on top of [nanoGPT](https://github.com/karpathy/nanoGPT) and the [nanogpt-lecture](https://github.com/karpathy/ng-video-lecture) code by Andrej Karpathy (MIT License). His code does the Transformer and the training loop. My work is the data pipeline, the instruction-tuning step, the chat and web demo, and the experiments listed below.
