@@ -1,6 +1,6 @@
 # apna_gpt
 
-**A GPT-2 model fine-tuned on my Cloud Computing notes, so it can answer exam-style questions.**
+**A GPT-2 model that answers questions from any PDF you give it. I fine-tuned it on my Cloud Computing notes to learn exam-style answers.**
 
 **▶ Live demo: [huggingface.co/spaces/gjufuygy/apna_gpt](https://huggingface.co/spaces/gjufuygy/apna_gpt)**: upload a PDF and ask questions about it. It runs in your browser, with nothing to install, and your PDF never leaves your device.
 
