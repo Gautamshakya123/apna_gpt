@@ -1,0 +1,19 @@
+Overriding: out_dir = out-notes
+Overriding: start = Virtualization is
+Overriding: num_samples = 1
+Overriding: max_new_tokens = 150
+Overriding: device = cpu
+Overriding: dtype = float32
+Overriding: compile = False
+number of parameters: 123.65M
+No meta.pkl found, assuming GPT-2 encodings...
+Virtualization is a way of keeping multiple instances running in parallel without interfering with one another.
+
+### Virtualization refers to the idea that the system performs virtual tasks in the background. In this case, a virtual machine uses CPU as its main processor. RAM is reserved for data and programs, which is why only a small percentage of virtual machines run on it.
+
+### Resource allocation
+
+Resource allocation is how resources are allocated.
+
+Resource 1 is the initial physical location of the resource. Resource 2 is the resource's version. Resource 3 is the version used to run the resource. Resource 4 is the resource's version. Resource 5 is the version that is used when the resource is needed. Resource 6 is the version when the resource is needed.
+---------------

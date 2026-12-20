@@ -1,0 +1,14 @@
+Overriding: out_dir = out-notes-char
+Overriding: start = Cloud computing
+Overriding: num_samples = 1
+Overriding: max_new_tokens = 300
+Overriding: device = cpu
+Overriding: dtype = float32
+Overriding: compile = False
+number of parameters: 3.16M
+Loading meta from data\notes_char\meta.pkl...
+Cloud computing resources a base on a the cloud servers storage servers, sorage data users with moves torks.
+# Cloud sfores computing
+
+Apach itecture is layervers. The user manlBox ne servis modele over the perating system and the computernets ove hypervisors run to a a lllayers, sto a nd resporting acrosssing sec
+---------------

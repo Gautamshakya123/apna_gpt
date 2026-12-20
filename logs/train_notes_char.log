@@ -1,0 +1,78 @@
+Overriding config with config/train_notes_char.py:
+# Train a tiny character-level GPT FROM SCRATCH on your notes.
+# This is the lecture/gpt.py model, run through nanoGPT's train.py.
+# Copyright (c) 2026 Gautam Shakya. Part of NotesGPT, built on nanoGPT (MIT).
+#   python data/notes_char/prepare.py
+#   python train.py config/train_notes_char.py
+#   python sample.py --out_dir=out-notes-char --start="Cloud computing"
+
+out_dir = 'out-notes-char'
+dataset = 'notes_char'
+init_from = 'scratch'
+
+eval_interval = 250
+eval_iters = 50
+log_interval = 50
+always_save_checkpoint = False
+wandb_log = False
+
+block_size = 128
+batch_size = 32
+gradient_accumulation_steps = 1
+
+n_layer = 4
+n_head = 4
+n_embd = 256
+dropout = 0.2
+
+learning_rate = 1e-3
+max_iters = 2000
+lr_decay_iters = 2000
+min_lr = 1e-4
+beta2 = 0.99
+warmup_iters = 100
+compile = False             # torch.compile needs a C++ compiler (missing on Windows/Colab by default)
+
+# on a laptop without a GPU add:  --device=cpu --compile=False --dtype=float32
+
+Overriding: device = cpu
+Overriding: dtype = float32
+Overriding: max_iters = 1000
+Overriding: lr_decay_iters = 1000
+tokens per iteration will be: 4,096
+found vocab_size = 66 (inside data\notes_char\meta.pkl)
+Initializing a new model from scratch
+number of parameters: 3.16M
+C:\Users\GAUTAM SHAKYA\Claude_code\notesgpt-src\notesgpt\train.py:196: FutureWarning: `torch.cuda.amp.GradScaler(args...)` is deprecated. Please use `torch.amp.GradScaler('cuda', args...)` instead.
+  scaler = torch.cuda.amp.GradScaler(enabled=(dtype == 'float16'))
+num decayed parameter tensors: 18, with 3,195,392 parameters
+num non-decayed parameter tensors: 9, with 2,304 parameters
+using fused AdamW: False
+step 0: train loss 4.2738, val loss 4.2443
+iter 0: loss 4.2623, time 16716.95ms, mfu -100.00%
+iter 50: loss 2.5123, time 837.97ms, mfu 0.03%
+iter 100: loss 2.4049, time 898.32ms, mfu 0.03%
+iter 150: loss 2.2960, time 918.69ms, mfu 0.03%
+iter 200: loss 2.1010, time 864.09ms, mfu 0.03%
+step 250: train loss 1.6817, val loss 2.1090
+saving checkpoint to out-notes-char
+iter 250: loss 1.9060, time 19574.49ms, mfu 0.03%
+iter 300: loss 1.6752, time 892.98ms, mfu 0.03%
+iter 350: loss 1.4630, time 875.92ms, mfu 0.03%
+iter 400: loss 1.2899, time 924.98ms, mfu 0.03%
+iter 450: loss 1.0406, time 882.90ms, mfu 0.03%
+step 500: train loss 0.4968, val loss 2.0370
+saving checkpoint to out-notes-char
+iter 500: loss 0.9513, time 19619.71ms, mfu 0.03%
+iter 550: loss 0.7901, time 872.43ms, mfu 0.03%
+iter 600: loss 0.6570, time 893.43ms, mfu 0.03%
+iter 650: loss 0.5405, time 907.31ms, mfu 0.03%
+iter 700: loss 0.4559, time 842.20ms, mfu 0.03%
+step 750: train loss 0.1557, val loss 2.4615
+iter 750: loss 0.4338, time 20621.72ms, mfu 0.03%
+iter 800: loss 0.3870, time 941.67ms, mfu 0.03%
+iter 850: loss 0.3487, time 875.41ms, mfu 0.03%
+iter 900: loss 0.3450, time 905.06ms, mfu 0.03%
+iter 950: loss 0.3099, time 896.03ms, mfu 0.03%
+step 1000: train loss 0.1102, val loss 2.5994
+iter 1000: loss 0.2973, time 19610.01ms, mfu 0.02%

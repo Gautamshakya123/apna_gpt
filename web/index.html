@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<!--
+  apna_gpt in the browser: the fine-tuned GPT-2 runs on the visitor's own device (no server).
+  Copyright (c) 2026 Gautam Shakya
+  Part of apna_gpt, built on nanoGPT by Andrej Karpathy (MIT License).
+  Model: model.onnx from scripts/export_onnx.py. PDF search is a port of pdf_search.py.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>apna_gpt</title>
+<style>
+  :root { color-scheme: light dark; --bg:#0b0f19; --panel:#1f2937; --line:#374151; --text:#e5e7eb; --muted:#9ca3af; --accent:#f97316; }
+  @media (prefers-color-scheme: light) { :root { --bg:#fff; --panel:#f9fafb; --line:#e5e7eb; --text:#111827; --muted:#6b7280; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui, sans-serif; }
+  main { max-width:1000px; margin:0 auto; padding:16px; }
+  .tabs { display:flex; gap:4px; border-bottom:1px solid var(--line); margin-bottom:16px; }
+  .tabs button { background:none; border:0; border-bottom:2px solid transparent; color:var(--muted); padding:8px 14px; font:inherit; cursor:pointer; }
+  .tabs button[aria-selected="true"] { color:var(--accent); border-bottom-color:var(--accent); }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width:700px) { .row { grid-template-columns:1fr; } }
+  .box { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px; }
+  label { display:block; font-size:13px; color:var(--muted); margin:0 0 4px; }
+  input[type=text], textarea { width:100%; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:8px; font:inherit; }
+  textarea { resize:vertical; min-height:200px; }
+  input[type=range] { width:100%; accent-color:var(--accent); }
+  .field { margin-bottom:12px; }
+  button.primary, button.secondary { width:100%; padding:10px; border-radius:6px; font:inherit; cursor:pointer; border:1px solid var(--line); }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  button.secondary { background:var(--panel); color:var(--text); }
+  button:disabled { opacity:.6; cursor:wait; }
+  .examples { margin-top:12px; display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .examples button { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:4px 10px; font:inherit; font-size:13px; cursor:pointer; }
+  #status { font-size:13px; color:var(--muted); margin-top:12px; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" aria-controls="ask-tab" id="ask-btn">Ask</button>
+    <button role="tab" aria-selected="false" aria-controls="pdf-tab" id="pdf-btn">Teach from PDF</button>
+  </div>
+
+  <section id="ask-tab" role="tabpanel" aria-labelledby="ask-btn">
+    <div class="row">
+      <div class="box">
+        <div class="field"><label for="question">Question</label>
+          <input type="text" id="question" placeholder="Ask anything about your PDF, e.g. Why does thrashing happen?"></div>
+        <div class="field"><label for="temperature">Temperature (lower = more careful): <span id="temperature-v">0.7</span></label>
+          <input type="range" id="temperature" min="0.1" max="1.5" step="0.1" value="0.7"></div>
+        <div class="field"><label for="max-new">Max new tokens: <span id="max-new-v">150</span></label>
+          <input type="range" id="max-new" min="20" max="300" step="10" value="150"></div>
+        <button class="primary" id="submit">Submit</button>
+      </div>
+      <div class="box"><label for="answer">apna_gpt answer</label>
+        <textarea id="answer" readonly></textarea></div>
+    </div>
+    <div class="examples"><span style="color:var(--muted);font-size:13px">Examples:</span>
+      <button>What is your name?</button><button>What is a deadlock?</button><button>Explain MapReduce.</button></div>
+  </section>
+
+  <section id="pdf-tab" role="tabpanel" aria-labelledby="pdf-btn" hidden>
+    <p>1. Upload a typed PDF (scanned pages have no text). 2. <b>Read PDF</b>: the Ask tab then answers any question from it, quoting the best-matching passage. Your PDF never leaves your device.</p>
+    <div class="box">
+      <div class="field"><label for="pdf">PDF notes</label>
+        <input type="file" id="pdf" accept=".pdf,.txt,.md"></div>
+      <button class="secondary" id="read">Read PDF</button>
+      <div class="field" style="margin-top:12px"><label for="read-out">Result</label>
+        <textarea id="read-out" readonly style="min-height:120px"></textarea></div>
+    </div>
+  </section>
+  <div id="status" role="status" aria-live="polite"></div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.min.js"></script>
+<script type="module">
+import { Tiktoken } from "https://esm.sh/js-tiktoken@1.0.21/lite";
+import gpt2 from "https://esm.sh/js-tiktoken@1.0.21/ranks/gpt2";
+import * as pdfjs from "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.min.mjs";
+pdfjs.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.worker.min.mjs";
+
+const $ = id => document.getElementById(id);
+const enc = new Tiktoken(gpt2);
+const EOT = 50256;   // <|endoftext|>: the Q&A data taught the model to stop here
+const PROMPT = q => `### Question:\n${q}\n\n### Answer:\n`;   // same as chat.py PROMPT_TEMPLATE
+
+// ---------- PDF search: port of pdf_search.py (keep the two in step) ----------
+const HEADING = "\u00b6";
+const STOP = new Set(`a an the is are was were be been being am do does did of in on at to for from by with
+and or but not no as it its this that these those there here what which who whom whose why how when
+where can could should would will shall may might must about into than then so such i me my you your
+we our they them their he she his her explain describe define tell give list name mean means`.split(/\s+/));
+
+function sentences(text) {
+  text = text.replace(/^\s*(?:#+\s*)?([A-Z][^\n.!?;]{0,80}?)[ \t]*$/gm,
+    (m, g) => g.trim().split(/\s+/).length <= 10 ? `${HEADING}${g}.` : m);
+  text = text.replace(/^\s*(#+|[-*•]|\d+[.)])\s+/gm, "").replace(/[*_`]/g, "").replace(/\s+/g, " ").trim();
+  return text.split(new RegExp(`(?<=[.!?])\\s+(?=[A-Z${HEADING}])`)).map(s => s.trim()).filter(Boolean);
+}
+const words = t => (t.toLowerCase().match(/[a-z0-9]+/g) || [])
+  .filter(w => !STOP.has(w) && w.length > 1).map(w => w.length > 4 ? w.replace(/(es|s)$/, "") : w);
+
+function search(sents, question, minCoverage = 0.5) {
+  const q = new Set(words(question));
+  if (!q.size || !sents.length) return null;
+  const docs = sents.map(s => new Set(words(s)));
+  const df = new Map();
+  for (const d of docs) for (const w of d) df.set(w, (df.get(w) || 0) + 1);
+  const known = [...q].filter(w => df.get(w));
+  if (known.length * 2 < q.size) return null;   // most question words are not in the PDF
+  const idf = Object.fromEntries(known.map(w => [w, Math.log((docs.length + 1) / (df.get(w) + 0.5))]));
+  const total = known.reduce((s, w) => s + idf[w], 0);
+  let bestI = -1, best = 0;
+  docs.forEach((d, i) => {
+    if (sents[i].startsWith(HEADING)) return;
+    const score = known.filter(w => d.has(w)).reduce((s, w) => s + idf[w], 0);
+    if (score > best) { bestI = i; best = score; }
+  });
+  if (bestI < 0 || best < minCoverage * total) return null;
+  let passage = sents[bestI];
+  const nxt = sents[bestI + 1] || "";
+  if (nxt && !nxt.startsWith(HEADING) && (/^(It|Its|This|These|They|Such|So|Therefore|However)\b/.test(nxt)
+      || words(nxt).some(w => known.includes(w)))) passage += " " + nxt;
+  return passage;
+}
+
+function selfTest() {   // same cases as pdf_search.py _self_test
+  const s = sentences("Memory Management\nPaging divides memory into fixed-size pages. Frames hold pages in RAM.\n" +
+    "Deadlocks\nProcesses wait forever when each holds a resource the other needs. " +
+    "This is called a deadlock.\nScheduling\nRound robin gives each process a time slice.");
+  console.assert(search(s, "Why do processes wait forever?").startsWith("Processes wait forever"), "search 1");
+  console.assert(search(s, "How does round robin work?").startsWith("Round robin"), "search 2");
+  console.assert(search(s, "What is the capital of France?") === null, "search 3");
+  console.assert(search(s, "Why does a deadlock happen?").endsWith("called a deadlock."), "search 4");
+  console.assert(search(s, "What is paging?") === "Paging divides memory into fixed-size pages.", "search 5");
+}
+selfTest();
+
+// ---------- model: downloaded once, then kept in the browser cache ----------
+let session = null, loading = null;
+const status = t => $("status").textContent = t;
+
+// the model is stored as 10 MB parts (model/parts.json) because one big upload times out on slow Wi-Fi
+async function fetchModel() {
+  const base = new URL("model/", location.href).href;
+  const cache = await caches.open("apna_gpt-v1").catch(() => null);
+  const hit = cache && await cache.match(base + "joined");
+  if (hit) return new Uint8Array(await hit.arrayBuffer());
+  const res = await fetch(base + "parts.json");
+  if (!res.ok) throw new Error(`model download failed (${res.status})`);
+  const { size, parts } = await res.json();
+  const bytes = new Uint8Array(size);
+  let got = 0;
+  for (const name of parts) {
+    const r = await fetch(base + name);
+    if (!r.ok) throw new Error(`model download failed (${name}: ${r.status})`);
+    const reader = r.body.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytes.set(value, got); got += value.length;
+      status(`Downloading the model (first visit only): ${Math.round(got / 1e6)} / ${Math.round(size / 1e6)} MB`);
+    }
+  }
+  if (got !== size) throw new Error("model download incomplete, reload the page");
+  if (cache) await cache.put(base + "joined", new Response(bytes)).catch(() => {});   // full cache: just skip
+  return bytes;
+}
+
+function loadModel() {
+  loading ??= (async () => {
+    const bytes = await fetchModel();
+    status("Starting the model…");
+    session = await ort.InferenceSession.create(bytes, { executionProviders: ["wasm"] });
+    status("Model ready. It runs on your device.");
+  })().catch(e => { loading = null; status("Could not load the model: " + e.message); throw e; });
+  return loading;
+}
+
+async function nextLogits(ids) {
+  const t = new ort.Tensor("int64", BigInt64Array.from(ids.slice(-1024), BigInt), [1, Math.min(ids.length, 1024)]);
+  return (await session.run({ input_ids: t })).logits.data;
+}
+
+function sample(logits, temperature, topK = 50) {   // same as chat.py: temperature, then top-k
+  const idx = Array.from(logits.keys()).sort((a, b) => logits[b] - logits[a]).slice(0, topK);
+  const max = logits[idx[0]] / temperature;
+  const p = idx.map(i => Math.exp(logits[i] / temperature - max));
+  let r = Math.random() * p.reduce((a, b) => a + b, 0);
+  for (let k = 0; k < idx.length; k++) if ((r -= p[k]) <= 0) return idx[k];
+  return idx[0];
+}
+
+async function generate(question, temperature, maxNew, onText) {
+  const ids = enc.encode(PROMPT(question.trim())), out = [];
+  for (let n = 0; n < maxNew; n++) {
+    const id = sample(await nextLogits(ids), temperature);
+    if (id === EOT) break;
+    out.push(id); ids.push(id);
+    onText(enc.decode(out));
+  }
+  return enc.decode(out).split("### Question:")[0].trim();   // safety net, as in chat.py
+}
+
+// ---------- UI ----------
+let pdfSents = [];
+
+async function respond() {
+  const question = $("question").value;
+  if (!question.trim()) { $("answer").value = "Type a question first."; return; }
+  $("submit").disabled = true;
+  try {
+    // questions about apna_gpt itself ("Who are you?") are answered by the model, not the PDF
+    const passage = /\byou(r|rself)?\b/i.test(question) ? null : search(pdfSents, question);
+    const head = passage ? `From your PDF:\n${passage}\n\napna_gpt's own answer:\n` : "";
+    $("answer").value = head + "(loading the model…)";
+    await loadModel();
+    status("Thinking… (runs on your device, a few seconds)");
+    const reply = await generate(question, +$("temperature").value, +$("max-new").value,
+      text => $("answer").value = head + text);
+    $("answer").value = passage && passage.includes(reply) ? `From your PDF:\n${passage}` : head + reply;
+    status("Model ready. It runs on your device.");
+  } catch (e) {
+    $("answer").value = "Error: " + e.message;
+  } finally {
+    $("submit").disabled = false;
+  }
+}
+
+async function readPdf() {
+  const file = $("pdf").files[0];
+  if (!file) { $("read-out").value = "Upload a PDF first."; return; }
+  $("read").disabled = true;
+  try {
+    let text;
+    if (file.name.toLowerCase().endsWith(".pdf")) {
+      const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
+      const pages = [];
+      for (let i = 1; i <= doc.numPages; i++) {
+        const c = await (await doc.getPage(i)).getTextContent();
+        pages.push(c.items.map(it => it.str + (it.hasEOL ? "\n" : "")).join(""));
+      }
+      text = pages.join("\n");
+    } else text = await file.text();
+    const sents = sentences(text);
+    if (!sents.length) { $("read-out").value = "No text found. Scanned PDFs (images) have no text; use a typed PDF."; return; }
+    pdfSents = sents;
+    $("read-out").value = `Read ${sents.length} sentences. The Ask tab now answers from this PDF.`;
+  } catch (e) {
+    $("read-out").value = "Could not read this file: " + e.message;
+  } finally {
+    $("read").disabled = false;
+  }
+}
+
+function showTab(ask) {
+  $("ask-btn").setAttribute("aria-selected", ask); $("pdf-btn").setAttribute("aria-selected", !ask);
+  $("ask-tab").hidden = !ask; $("pdf-tab").hidden = ask;
+}
+$("ask-btn").onclick = () => showTab(true);
+$("pdf-btn").onclick = () => showTab(false);
+$("submit").onclick = respond;
+$("question").onkeydown = e => { if (e.key === "Enter") respond(); };
+$("read").onclick = readPdf;
+for (const id of ["temperature", "max-new"]) $(id).oninput = () => $(id + "-v").textContent = $(id).value;
+document.querySelectorAll(".examples button").forEach(b => b.onclick = () => { $("question").value = b.textContent; });
+loadModel().catch(() => {});   // start the download right away
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+torch
+numpy
+tiktoken
+transformers   # only needed to download GPT-2 weights (init_from='gpt2')
+pypdf          # optional: read PDF notes (data/notes/raw/, Teach from PDF tab)
+gradio         # optional: app.py browser demo

@@ -1,0 +1,63 @@
+Overriding config with config/finetune_qa.py:
+# Instruction-tune GPT-2 (124M) on question-answer pairs so it ANSWERS
+# instead of just continuing text.
+# Copyright (c) 2026 Gautam Shakya. Part of apna_gpt, built on nanoGPT (MIT).
+#   python data/qa/prepare.py
+#   python train.py config/finetune_qa.py
+#   python chat.py --out_dir=out-qa
+
+out_dir = 'out-qa'
+dataset = 'qa'
+init_from = 'gpt2'
+
+eval_interval = 50
+eval_iters = 20
+log_interval = 5
+always_save_checkpoint = True   # keep the LAST step: with ~60 pairs val loss bottoms out at
+                                 # ~step 20, before the model has learned the answers (or its creator)
+wandb_log = False
+
+block_size = 128            # one Q&A pair is roughly 50-120 tokens
+batch_size = 8
+gradient_accumulation_steps = 4
+max_iters = 100             # train loss ~0.10 by step 100; ~35 min on an 8-core CPU, minutes on a T4
+dropout = 0.1
+
+learning_rate = 5e-5
+decay_lr = False
+
+dtype = 'float16'
+compile = False
+
+Overriding: dataset = pdf
+Overriding: out_dir = out-pdf
+Overriding: init_from = resume
+Overriding: max_iters = 60
+Overriding: eval_interval = 60
+Overriding: eval_iters = 10
+Overriding: device = cpu
+Overriding: dtype = float32
+tokens per iteration will be: 4,096
+Resuming training from out-pdf
+number of parameters: 123.65M
+C:\Users\GAUTAM SHAKYA\Claude_code\notesgpt-src\notesgpt\train.py:196: FutureWarning: `torch.cuda.amp.GradScaler(args...)` is deprecated. Please use `torch.amp.GradScaler('cuda', args...)` instead.
+  scaler = torch.cuda.amp.GradScaler(enabled=(dtype == 'float16'))
+num decayed parameter tensors: 50, with 123,630,336 parameters
+num non-decayed parameter tensors: 98, with 121,344 parameters
+using fused AdamW: False
+step 0: train loss 0.3674, val loss 0.2680
+iter 0: loss 0.6850, time 40157.14ms, mfu -100.00%
+iter 5: loss 0.4289, time 19141.62ms, mfu 0.05%
+iter 10: loss 0.1950, time 18938.94ms, mfu 0.05%
+iter 15: loss 0.1827, time 18720.67ms, mfu 0.05%
+iter 20: loss 0.2051, time 19583.81ms, mfu 0.05%
+iter 25: loss 0.1333, time 20209.39ms, mfu 0.05%
+iter 30: loss 0.1652, time 20896.55ms, mfu 0.05%
+iter 35: loss 0.1150, time 19740.20ms, mfu 0.05%
+iter 40: loss 0.0997, time 20046.54ms, mfu 0.05%
+iter 45: loss 0.0984, time 19797.28ms, mfu 0.05%
+iter 50: loss 0.0914, time 20260.66ms, mfu 0.05%
+iter 55: loss 0.1007, time 20050.67ms, mfu 0.05%
+step 60: train loss 0.0685, val loss 0.3346
+saving checkpoint to out-pdf
+iter 60: loss 0.0673, time 49114.84ms, mfu 0.05%
