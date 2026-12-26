@@ -24,6 +24,8 @@ python app.py out-qa                                                           #
 python data/pdf/prepare.py notes.pdf   # PDF -> data/pdf/qa_pdf.jsonl + train/val (app.py 'Teach from PDF' tab runs this, then trains to out-pdf/)
 python data/pdf/prepare.py --test      # self-test of the pair maker
 python pdf_search.py                   # self-test of PDF question answering (search)
+python scripts/eval_test.py out-pdf     # score a model on the 30 held-out questions in data/eval/test.jsonl (or: gpt2)
+python scripts/eval_test.py --test      # self-test: scoring rule, key terms, prompt templates match
 python scripts/export_onnx.py                    # model -> web/model/ for the browser version (web/index.html)
 python scripts/deploy_space.py <user>/apna_gpt   # free static Space from web/ (after: hf auth login)
 python data/notes_char/prepare.py && python train.py config/train_notes_char.py  # char model from scratch
